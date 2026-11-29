@@ -4,12 +4,14 @@ from bot.handlers.handler import Handler, HandlerStatus
 from bot.messenger import Messenger
 
 
-class MessageTextHandler(Handler):
+class OtherMessageHandler(Handler):
     def can_handle(self, update: dict[str, Any]) -> bool:
         message = update.get("message")
-        return isinstance(message, dict) and "text" in message
+        return isinstance(message, dict) and isinstance(message.get("chat"), dict)
 
     def handle(self, update: dict[str, Any], messenger: Messenger) -> HandlerStatus:
-        message = update["message"]
-        messenger.send_message(chat_id=message["chat"]["id"], text=message["text"])
+        messenger.send_message(
+            chat_id=update["message"]["chat"]["id"],
+            text="Чтобы заказать пиццу, отправьте /start",
+        )
         return HandlerStatus.STOP

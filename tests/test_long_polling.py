@@ -24,7 +24,14 @@ class PollOnceTest(unittest.TestCase):
 
         self.assertEqual(
             requested,
-            [{"offset": 5, "limit": 10, "timeout": 30, "allowed_updates": ["message"]}],
+            [
+                {
+                    "offset": 5,
+                    "limit": 10,
+                    "timeout": 30,
+                    "allowed_updates": ["message", "callback_query"],
+                }
+            ],
         )
         self.assertEqual(dispatched, [update])
         self.assertEqual(next_offset, 11)
@@ -49,3 +56,21 @@ class PollOnceTest(unittest.TestCase):
 
         self.assertEqual(dispatched, updates)
         self.assertEqual(next_offset, 101)
+
+    def test_failed_update_does_not_block_others(self) -> None:
+        updates = [{"update_id": 1}, {"update_id": 2}]
+        dispatched = []
+
+        def fake_dispatch(update):
+            dispatched.append(update)
+            if update["update_id"] == 1:
+                raise RuntimeError("boom")
+
+        messenger: Messenger = Fake({"get_updates": lambda **_: updates})
+        dispatcher: Dispatcher = Fake({"dispatch": fake_dispatch})
+
+        with self.assertLogs("bot.long_polling", level="ERROR"):
+            next_offset = poll_once(dispatcher, messenger, offset=0)
+
+        self.assertEqual(dispatched, updates)
+        self.assertEqual(next_offset, 3)

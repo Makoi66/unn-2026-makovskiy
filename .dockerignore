@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+.dockerignore
+.venv
+.mypy_cache
+.ruff_cache
+**/__pycache__
+.env
+data
+*.sqlite3
+tests
+docs
+Dockerfile
+Makefile
+pyproject.toml
+uv.lock
