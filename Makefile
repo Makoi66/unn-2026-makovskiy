@@ -1,6 +1,6 @@
 .PHONY: install test check ruff-cs-check ruff-cs-fix ruff-linter-check ruff-linter-fix mypy-check build run
 
-IMAGE = echo-bot
+IMAGE = pizza-bot
 
 install:
 	uv sync --locked --group dev
@@ -29,4 +29,4 @@ build:
 	docker build -t $(IMAGE) .
 
 run: build
-	docker run --rm --env-file .env $(IMAGE)
+	docker run --rm --env-file .env -v pizza-data:/app/data $(IMAGE)

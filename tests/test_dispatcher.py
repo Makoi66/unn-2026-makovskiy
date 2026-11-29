@@ -4,7 +4,6 @@ from typing import Any, override
 from fake import Fake
 
 from bot.dispatcher import Dispatcher
-from bot.handlers import get_handlers
 from bot.handlers.handler import Handler, HandlerStatus
 from bot.messenger import Messenger
 
@@ -23,40 +22,6 @@ class RecordingHandler(Handler):
     def handle(self, update: dict[str, Any], messenger: Messenger) -> HandlerStatus:
         self._calls.append(self._name)
         return self._status
-
-
-class DispatcherRoutingTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.sent_messages: list[dict[str, Any]] = []
-        messenger: Messenger = Fake(
-            {"send_message": lambda **p: self.sent_messages.append(p)}
-        )
-        self.dispatcher = Dispatcher(messenger)
-        self.dispatcher.add_handlers(*get_handlers())
-
-    def test_text_is_echoed(self) -> None:
-        update = {"update_id": 1, "message": {"chat": {"id": 42}, "text": "Hello"}}
-
-        self.dispatcher.dispatch(update)
-
-        self.assertEqual(self.sent_messages, [{"chat_id": 42, "text": "Hello"}])
-
-    def test_sticker_is_ignored(self) -> None:
-        update = {
-            "update_id": 1,
-            "message": {"chat": {"id": 42}, "sticker": {"file_id": "abc"}},
-        }
-
-        self.dispatcher.dispatch(update)
-
-        self.assertEqual(self.sent_messages, [])
-
-    def test_photo_is_ignored(self) -> None:
-        update = {"update_id": 1, "message": {"chat": {"id": 42}, "photo": []}}
-
-        self.dispatcher.dispatch(update)
-
-        self.assertEqual(self.sent_messages, [])
 
 
 class DispatcherChainTest(unittest.TestCase):
@@ -84,3 +49,12 @@ class DispatcherChainTest(unittest.TestCase):
         self.dispatcher.dispatch(self.update)
 
         self.assertEqual(self.calls, ["first"])
+
+    def test_update_without_matching_handler_is_ignored(self) -> None:
+        self.dispatcher.add_handlers(
+            RecordingHandler("first", self.calls, HandlerStatus.STOP)
+        )
+
+        self.dispatcher.dispatch({"update_id": 1, "callback_query": {}})
+
+        self.assertEqual(self.calls, [])
