@@ -6,7 +6,6 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 FROM python:3.14-alpine
 ENV PYTHONUNBUFFERED=1
-ENV DB_PATH=/app/data/bot.sqlite3
 ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONPATH=/app
 WORKDIR /app

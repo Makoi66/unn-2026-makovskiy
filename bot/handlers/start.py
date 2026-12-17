@@ -1,27 +1,18 @@
-from typing import Any
+from aiogram import F, Router
+from aiogram.fsm.context import FSMContext
+from aiogram.types import Message
 
 from bot.catalog import PIZZAS, keyboard
-from bot.handlers.handler import Handler, HandlerStatus
-from bot.messenger import Messenger
-from bot.storage import Order, Storage
+from bot.states import OrderState
 
 
-class StartHandler(Handler):
-    def __init__(self, storage: Storage) -> None:
-        self._storage = storage
+def create_router() -> Router:
+    router = Router()
 
-    def can_handle(self, update: dict[str, Any]) -> bool:
-        message = update.get("message")
-        return isinstance(message, dict) and message.get("text") == "/start"
+    @router.message(F.text == "/start")
+    async def start(message: Message, state: FSMContext) -> None:
+        await state.set_state(OrderState.pizza)
+        await state.set_data({})
+        await message.answer("Выберите пиццу:", reply_markup=keyboard(PIZZAS))
 
-    async def handle(
-        self, update: dict[str, Any], messenger: Messenger
-    ) -> HandlerStatus:
-        message = update["message"]
-        await self._storage.save_order(message["from"]["id"], Order())
-        await messenger.send_message(
-            chat_id=message["chat"]["id"],
-            text="Выберите пиццу:",
-            reply_markup=keyboard(PIZZAS),
-        )
-        return HandlerStatus.STOP
+    return router
