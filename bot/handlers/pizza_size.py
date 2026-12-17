@@ -14,12 +14,14 @@ class PizzaSizeHandler(Handler):
     def can_handle(self, update: dict[str, Any]) -> bool:
         return callback_data(update) in SIZES
 
-    def handle(self, update: dict[str, Any], messenger: Messenger) -> HandlerStatus:
+    async def handle(
+        self, update: dict[str, Any], messenger: Messenger
+    ) -> HandlerStatus:
         cq = update["callback_query"]
-        order = self._storage.get_order(cq["from"]["id"])
+        order = await self._storage.get_order(cq["from"]["id"])
         if order is None or order.pizza is None:
             return HandlerStatus.CONTINUE
         order.size = cq["data"]
-        self._storage.save_order(cq["from"]["id"], order)
-        next_step(messenger, cq, "Выберите напиток:", keyboard(DRINKS))
+        await self._storage.save_order(cq["from"]["id"], order)
+        await next_step(messenger, cq, "Выберите напиток:", keyboard(DRINKS))
         return HandlerStatus.STOP

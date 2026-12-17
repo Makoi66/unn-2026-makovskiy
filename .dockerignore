@@ -13,5 +13,3 @@ tests
 docs
 Dockerfile
 Makefile
-pyproject.toml
-uv.lock

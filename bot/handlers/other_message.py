@@ -9,8 +9,10 @@ class OtherMessageHandler(Handler):
         message = update.get("message")
         return isinstance(message, dict) and isinstance(message.get("chat"), dict)
 
-    def handle(self, update: dict[str, Any], messenger: Messenger) -> HandlerStatus:
-        messenger.send_message(
+    async def handle(
+        self, update: dict[str, Any], messenger: Messenger
+    ) -> HandlerStatus:
+        await messenger.send_message(
             chat_id=update["message"]["chat"]["id"],
             text="Чтобы заказать пиццу, отправьте /start",
         )

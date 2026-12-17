@@ -13,19 +13,19 @@ class RecordingMessenger(Messenger):
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
 
-    def get_updates(self, **params: object) -> list[dict[str, Any]]:
+    async def get_updates(self, **params: object) -> list[dict[str, Any]]:
         self.calls.append(("getUpdates", params))
         return []
 
-    def send_message(self, **params: object) -> dict[str, Any]:
+    async def send_message(self, **params: object) -> dict[str, Any]:
         self.calls.append(("sendMessage", params))
         return {"ok": True}
 
-    def delete_message(self, **params: object) -> dict[str, Any]:
+    async def delete_message(self, **params: object) -> dict[str, Any]:
         self.calls.append(("deleteMessage", params))
         return {"ok": True}
 
-    def answer_callback_query(self, **params: object) -> dict[str, Any]:
+    async def answer_callback_query(self, **params: object) -> dict[str, Any]:
         self.calls.append(("answerCallbackQuery", params))
         return {"ok": True}
 

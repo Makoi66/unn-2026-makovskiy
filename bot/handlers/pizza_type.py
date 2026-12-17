@@ -14,8 +14,10 @@ class PizzaTypeHandler(Handler):
     def can_handle(self, update: dict[str, Any]) -> bool:
         return callback_data(update) in PIZZAS
 
-    def handle(self, update: dict[str, Any], messenger: Messenger) -> HandlerStatus:
+    async def handle(
+        self, update: dict[str, Any], messenger: Messenger
+    ) -> HandlerStatus:
         cq = update["callback_query"]
-        self._storage.save_order(cq["from"]["id"], Order(pizza=cq["data"]))
-        next_step(messenger, cq, "Выберите размер:", keyboard(SIZES))
+        await self._storage.save_order(cq["from"]["id"], Order(pizza=cq["data"]))
+        await next_step(messenger, cq, "Выберите размер:", keyboard(SIZES))
         return HandlerStatus.STOP

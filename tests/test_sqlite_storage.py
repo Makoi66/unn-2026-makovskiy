@@ -6,55 +6,55 @@ from bot.sqlite_storage import SqliteStorage
 from bot.storage import Order
 
 
-class SqliteStorageTest(unittest.TestCase):
-    def setUp(self) -> None:
+class SqliteStorageTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = str(Path(tmp.name) / "nested" / "bot.sqlite3")
-        self.storage = self.open()
+        self.storage = await self.open()
 
-    def open(self) -> SqliteStorage:
-        storage = SqliteStorage(self.path)
-        self.addCleanup(storage.close)
+    async def open(self) -> SqliteStorage:
+        storage = await SqliteStorage.create(self.path)
+        self.addAsyncCleanup(storage.close)
         return storage
 
-    def test_unknown_user_has_no_order(self) -> None:
-        self.assertIsNone(self.storage.get_order(1))
+    async def test_unknown_user_has_no_order(self) -> None:
+        self.assertIsNone(await self.storage.get_order(1))
 
-    def test_save_and_get(self) -> None:
-        self.storage.save_order(1, Order(pizza="margherita"))
+    async def test_save_and_get(self) -> None:
+        await self.storage.save_order(1, Order(pizza="margherita"))
 
-        self.assertEqual(self.storage.get_order(1), Order(pizza="margherita"))
+        self.assertEqual(await self.storage.get_order(1), Order(pizza="margherita"))
 
-    def test_save_replaces_previous_order(self) -> None:
-        self.storage.save_order(1, Order(pizza="margherita"))
-        self.storage.save_order(1, Order(pizza="hawaiian", size="large"))
+    async def test_save_replaces_previous_order(self) -> None:
+        await self.storage.save_order(1, Order(pizza="margherita"))
+        await self.storage.save_order(1, Order(pizza="hawaiian", size="large"))
 
         self.assertEqual(
-            self.storage.get_order(1), Order(pizza="hawaiian", size="large")
+            await self.storage.get_order(1), Order(pizza="hawaiian", size="large")
         )
 
-    def test_delete(self) -> None:
-        self.storage.save_order(1, Order(pizza="margherita"))
+    async def test_delete(self) -> None:
+        await self.storage.save_order(1, Order(pizza="margherita"))
 
-        self.storage.delete_order(1)
+        await self.storage.delete_order(1)
 
-        self.assertIsNone(self.storage.get_order(1))
+        self.assertIsNone(await self.storage.get_order(1))
 
-    def test_users_are_independent(self) -> None:
-        self.storage.save_order(1, Order(pizza="margherita"))
-        self.storage.save_order(2, Order(pizza="pepperoni"))
+    async def test_users_are_independent(self) -> None:
+        await self.storage.save_order(1, Order(pizza="margherita"))
+        await self.storage.save_order(2, Order(pizza="pepperoni"))
 
-        self.storage.delete_order(1)
+        await self.storage.delete_order(1)
 
-        self.assertEqual(self.storage.get_order(2), Order(pizza="pepperoni"))
+        self.assertEqual(await self.storage.get_order(2), Order(pizza="pepperoni"))
 
-    def test_order_survives_reopen(self) -> None:
-        self.storage.save_order(1, Order(pizza="four_cheese", size="small"))
-        self.storage.close()
+    async def test_order_survives_reopen(self) -> None:
+        await self.storage.save_order(1, Order(pizza="four_cheese", size="small"))
+        await self.storage.close()
 
-        reopened = self.open()
+        reopened = await self.open()
 
         self.assertEqual(
-            reopened.get_order(1), Order(pizza="four_cheese", size="small")
+            await reopened.get_order(1), Order(pizza="four_cheese", size="small")
         )
