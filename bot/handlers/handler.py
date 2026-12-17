@@ -16,5 +16,7 @@ class Handler(ABC):
         pass
 
     @abstractmethod
-    def handle(self, update: dict[str, Any], messenger: Messenger) -> HandlerStatus:
+    async def handle(
+        self, update: dict[str, Any], messenger: Messenger
+    ) -> HandlerStatus:
         pass

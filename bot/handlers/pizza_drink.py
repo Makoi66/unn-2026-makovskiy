@@ -14,9 +14,11 @@ class PizzaDrinkHandler(Handler):
     def can_handle(self, update: dict[str, Any]) -> bool:
         return callback_data(update) in DRINKS
 
-    def handle(self, update: dict[str, Any], messenger: Messenger) -> HandlerStatus:
+    async def handle(
+        self, update: dict[str, Any], messenger: Messenger
+    ) -> HandlerStatus:
         cq = update["callback_query"]
-        order = self._storage.get_order(cq["from"]["id"])
+        order = await self._storage.get_order(cq["from"]["id"])
         if order is None or order.pizza is None or order.size is None:
             return HandlerStatus.CONTINUE
         text = (
@@ -25,6 +27,6 @@ class PizzaDrinkHandler(Handler):
             f"Размер: {SIZES[order.size]}\n"
             f"Напиток: {DRINKS[cq['data']]}"
         )
-        next_step(messenger, cq, text)
-        self._storage.delete_order(cq["from"]["id"])
+        await next_step(messenger, cq, text)
+        await self._storage.delete_order(cq["from"]["id"])
         return HandlerStatus.STOP

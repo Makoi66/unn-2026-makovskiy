@@ -14,10 +14,12 @@ class StartHandler(Handler):
         message = update.get("message")
         return isinstance(message, dict) and message.get("text") == "/start"
 
-    def handle(self, update: dict[str, Any], messenger: Messenger) -> HandlerStatus:
+    async def handle(
+        self, update: dict[str, Any], messenger: Messenger
+    ) -> HandlerStatus:
         message = update["message"]
-        self._storage.save_order(message["from"]["id"], Order())
-        messenger.send_message(
+        await self._storage.save_order(message["from"]["id"], Order())
+        await messenger.send_message(
             chat_id=message["chat"]["id"],
             text="Выберите пиццу:",
             reply_markup=keyboard(PIZZAS),

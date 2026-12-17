@@ -1,76 +1,94 @@
+import asyncio
+import contextlib
 import unittest
+from typing import Any
 
 from fake import Fake
 
 from bot.dispatcher import Dispatcher
-from bot.long_polling import poll_once
+from bot.long_polling import fetch_updates, start_long_polling
 from bot.messenger import Messenger
 
 
-class PollOnceTest(unittest.TestCase):
-    def test_requests_updates_with_offset_and_dispatches_them(self) -> None:
+class FetchUpdatesTest(unittest.IsolatedAsyncioTestCase):
+    async def test_requests_updates_with_offset(self) -> None:
         update = {"update_id": 10, "message": {"chat": {"id": 1}, "text": "hi"}}
-        requested = []
-        dispatched = []
+        requested: list[dict[str, Any]] = []
 
-        def fake_get_updates(**params):
-            requested.append(params)
+        async def fake_get_updates(**params: object) -> list[dict[str, Any]]:
+            requested.append(dict(params))
             return [update]
 
         messenger: Messenger = Fake({"get_updates": fake_get_updates})
-        dispatcher: Dispatcher = Fake({"dispatch": dispatched.append})
 
-        next_offset = poll_once(dispatcher, messenger, offset=5)
+        updates, next_offset = await fetch_updates(messenger, offset=5)
 
         self.assertEqual(
             requested,
             [
                 {
                     "offset": 5,
-                    "limit": 10,
+                    "limit": 100,
                     "timeout": 30,
                     "allowed_updates": ["message", "callback_query"],
                 }
             ],
         )
-        self.assertEqual(dispatched, [update])
+        self.assertEqual(updates, [update])
         self.assertEqual(next_offset, 11)
 
-    def test_no_updates_keeps_offset(self) -> None:
-        dispatched = []
-        messenger: Messenger = Fake({"get_updates": lambda **_: []})
-        dispatcher: Dispatcher = Fake({"dispatch": dispatched.append})
+    async def test_no_updates_keeps_offset(self) -> None:
+        async def fake_get_updates(**_: object) -> list[dict[str, Any]]:
+            return []
 
-        next_offset = poll_once(dispatcher, messenger, offset=7)
+        messenger: Messenger = Fake({"get_updates": fake_get_updates})
 
-        self.assertEqual(dispatched, [])
+        updates, next_offset = await fetch_updates(messenger, offset=7)
+
+        self.assertEqual(updates, [])
         self.assertEqual(next_offset, 7)
 
-    def test_offset_is_max_update_id_plus_one(self) -> None:
-        updates = [{"update_id": 100}, {"update_id": 50}]
-        dispatched = []
-        messenger: Messenger = Fake({"get_updates": lambda **_: updates})
-        dispatcher: Dispatcher = Fake({"dispatch": dispatched.append})
+    async def test_offset_is_max_update_id_plus_one(self) -> None:
+        batch = [{"update_id": 100}, {"update_id": 50}]
 
-        next_offset = poll_once(dispatcher, messenger, offset=0)
+        async def fake_get_updates(**_: object) -> list[dict[str, Any]]:
+            return batch
 
-        self.assertEqual(dispatched, updates)
+        messenger: Messenger = Fake({"get_updates": fake_get_updates})
+
+        updates, next_offset = await fetch_updates(messenger, offset=0)
+
+        self.assertEqual(updates, batch)
         self.assertEqual(next_offset, 101)
 
-    def test_failed_update_does_not_block_others(self) -> None:
-        updates = [{"update_id": 1}, {"update_id": 2}]
-        dispatched = []
+    async def test_next_poll_starts_before_dispatch_finishes(self) -> None:
+        offsets: list[object] = []
+        second_poll = asyncio.Event()
+        dispatch_started = asyncio.Event()
+        finish_dispatch = asyncio.Event()
 
-        def fake_dispatch(update):
-            dispatched.append(update)
-            if update["update_id"] == 1:
-                raise RuntimeError("boom")
+        async def fake_get_updates(**params: object) -> list[dict[str, Any]]:
+            offsets.append(params["offset"])
+            if len(offsets) == 1:
+                return [{"update_id": 41}, {"update_id": 42}]
+            second_poll.set()
+            await asyncio.Future()
+            return []
 
-        messenger: Messenger = Fake({"get_updates": lambda **_: updates})
+        async def fake_dispatch(_update: dict[str, Any]) -> None:
+            dispatch_started.set()
+            await finish_dispatch.wait()
+
+        messenger: Messenger = Fake({"get_updates": fake_get_updates})
         dispatcher: Dispatcher = Fake({"dispatch": fake_dispatch})
 
-        with self.assertLogs("bot.long_polling", level="ERROR"):
-            next_offset = poll_once(dispatcher, messenger, offset=0)
-
-        self.assertEqual(dispatched, updates)
-        self.assertEqual(next_offset, 3)
+        task = asyncio.create_task(start_long_polling(dispatcher, messenger))
+        try:
+            await asyncio.wait_for(second_poll.wait(), timeout=1)
+            await asyncio.wait_for(dispatch_started.wait(), timeout=1)
+            self.assertEqual(offsets, [0, 43])
+        finally:
+            finish_dispatch.set()
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
