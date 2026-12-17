@@ -1,4 +1,4 @@
-from typing import Any
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 PIZZAS = {
     "margherita": "Маргарита",
@@ -17,7 +17,10 @@ DRINKS = {
 }
 
 
-def keyboard(items: dict[str, str]) -> dict[str, Any]:
-    return {
-        "inline_keyboard": [[{"text": t, "callback_data": c}] for c, t in items.items()]
-    }
+def keyboard(items: dict[str, str]) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text=label, callback_data=code)]
+            for code, label in items.items()
+        ]
+    )

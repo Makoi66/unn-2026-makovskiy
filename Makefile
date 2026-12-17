@@ -29,4 +29,4 @@ build:
 	docker build -t $(IMAGE) .
 
 run: build
-	docker run --rm --env-file .env -v pizza-data:/app/data $(IMAGE)
+	docker run --rm --env-file .env $(IMAGE)
